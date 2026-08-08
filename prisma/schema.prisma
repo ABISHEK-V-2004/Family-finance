@@ -1,0 +1,105 @@
+// The Household Ledger - database schema
+// Postgres everywhere (local dev AND Vercel) so there's no "switch
+// database before deploying" step - the same DATABASE_URL shape works
+// in both places. Get a free instance in ~2 minutes at neon.tech or via
+// Vercel's own Postgres integration - see README.md.
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id        Int      @id @default(autoincrement())
+  name      String
+  email     String   @unique
+  password  String
+  role      String   @default("MEMBER") // ADMIN or MEMBER - only ever one ADMIN, seeded by prisma/seed.js
+  createdAt DateTime @default(now())
+
+  @@map("users")
+}
+
+model FamilyMember {
+  id               Int      @id @default(autoincrement())
+  fullName         String
+  relationship     String
+  age              Int?
+  familyId         Int
+  createdByUserId  Int?
+  createdAt        DateTime @default(now())
+
+  @@map("family_members")
+}
+
+model Transaction {
+  id               Int      @id @default(autoincrement())
+  type             String   // INCOME or EXPENSE
+  amount           Float
+  category         String?
+  description      String?
+  familyId         Int
+  familyMemberId   Int?
+  familyMemberName String?
+  createdByUserId  Int?
+  createdAt        DateTime @default(now())
+
+  @@map("transactions")
+}
+
+model FinanceItem {
+  id               Int      @id @default(autoincrement())
+  type             String   // SAVING or PAWN_GOLD (loans have their own model below)
+  amount           Float
+  description      String?
+  status           String   @default("ACTIVE")
+  familyId         Int
+  familyMemberId   Int?
+  familyMemberName String?
+  createdAt        DateTime @default(now())
+
+  @@map("finance_items")
+}
+
+model Loan {
+  id                   Int      @id @default(autoincrement())
+  loanType             String
+  description          String?
+  principalAmount      Float
+  interestRatePercent  Float
+  repaymentFrequency   String   // WEEKLY or MONTHLY
+  outstandingPrincipal Float
+  tenureMonths         Int
+  totalInstallments    Int
+  installmentAmount    Float
+  installmentsPaid     Int      @default(0)
+  totalInterestPaid    Float    @default(0)
+  status               String   @default("ACTIVE") // ACTIVE or CLOSED
+  startDate            DateTime
+  lastAccrualDate      DateTime
+  familyId             Int
+  familyMemberId       Int?
+  familyMemberName     String?
+  createdAt            DateTime @default(now())
+
+  payments LoanPayment[]
+
+  @@map("loans")
+}
+
+model LoanPayment {
+  id                Int      @id @default(autoincrement())
+  loanId            Int
+  loan              Loan     @relation(fields: [loanId], references: [id], onDelete: Cascade)
+  amount            Float
+  principalPortion  Float
+  interestPortion   Float
+  outstandingAfter  Float
+  paidAt            DateTime @default(now())
+
+  @@map("loan_payments")
+}
